@@ -1,0 +1,317 @@
+// JobPulse schema.
+//
+// Two deliberate departures from the original spec, both explained where they appear:
+//   - ApplicationStatus has no GHOSTED member (it is calculated, see lib/ghosted.ts)
+//   - ProcessedMessage exists at all (idempotency ledger for the Gmail sync)
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../generated/prisma"
+  importFileExtension = ""
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------------------------------------------------------------------------
+// Auth.js models. Shapes are dictated by @auth/prisma-adapter — don't rename
+// fields here or the adapter's queries stop matching.
+// ---------------------------------------------------------------------------
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String    @unique
+  emailVerified DateTime?
+  image         String?
+  createdAt     DateTime  @default(now())
+
+  accounts         Account[]
+  sessions         Session[]
+  applications     Application[]
+  gmailConnection  GmailConnection?
+  reviewItems      ReviewItem[]
+  processedMessages ProcessedMessage[]
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+// ---------------------------------------------------------------------------
+// Gmail connection
+// ---------------------------------------------------------------------------
+
+enum GmailConnectionStatus {
+  ACTIVE
+  REVOKED
+  ERROR
+}
+
+model GmailConnection {
+  id     String @id @default(cuid())
+  userId String @unique
+  email  String
+
+  // AES-256-GCM. Split into three columns rather than one packed string so a
+  // partial write can never look like a valid token.
+  refreshTokenCiphertext String
+  refreshTokenIv         String
+  refreshTokenAuthTag    String
+
+  // Gmail's history cursor. Null until the first successful sync; Google only
+  // retains ~1 week of history, so an expired value is normal operation and is
+  // handled by falling back to a timestamp query (see lib/gmail/enumerate.ts).
+  historyId String?
+
+  lastSyncedAt        DateTime?
+  lastSyncError       String?
+  status              GmailConnectionStatus @default(ACTIVE)
+  // Null until the 30-day backfill finishes. While null, every classified
+  // message is routed to the review queue rather than applied.
+  backfillCompletedAt DateTime?
+  connectedAt         DateTime              @default(now())
+  updatedAt           DateTime              @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ---------------------------------------------------------------------------
+// Applications
+// ---------------------------------------------------------------------------
+
+// GHOSTED is intentionally absent. Ghosting is the *absence* of events, not an
+// event, so nothing in the pipeline could ever set it. It is calculated at read
+// time from status + lastActivityAt (lib/ghosted.ts), which means it needs no
+// cron to set it and no code to un-set it when a late reply finally arrives.
+enum ApplicationStatus {
+  SAVED
+  APPLIED
+  INTERVIEWING
+  OFFER
+  REJECTED
+}
+
+enum LocationType {
+  REMOTE
+  HYBRID
+  ONSITE
+}
+
+enum StatusSource {
+  MANUAL
+  EMAIL
+}
+
+model Application {
+  id     String @id @default(cuid())
+  userId String
+
+  company String
+  // Lowercased, legal suffixes stripped, punctuation removed. Written on every
+  // save by lib/normalize.ts so the matcher never has to normalise at query
+  // time. Backed by a GIN trigram index (see the pg_trgm migration).
+  companyNormalized String
+  // Suffix-PRESERVING, whitespace-free form. Needed because one column cannot
+  // unify both "Globex Corporation" ≈ "Globex" (suffix must be stripped) and
+  // "Tech Corp" ≈ "TechCorp" (suffix must be kept — stripping turns the first
+  // into "tech" and it stops matching). The matcher compares both forms.
+  companyCompact    String
+  title             String
+  titleNormalized   String
+  url               String?
+
+  status       ApplicationStatus @default(SAVED)
+  // Which side last set `status`. Without this the pipeline cannot tell a human
+  // decision from its own earlier guess, and the confidence gate in
+  // lib/transitions.ts has nothing to key off.
+  statusSource StatusSource      @default(MANUAL)
+  statusSetAt  DateTime          @default(now())
+
+  appliedAt      DateTime?
+  locationType   LocationType?
+  salaryMin      Int?
+  salaryMax      Int?
+  salaryCurrency String?
+  notes          String?
+  cvVersion      String?
+
+  // Timestamp of the newest timeline event. Denormalised so the list view and
+  // the ghosted calculation are one indexed read instead of a subquery per row.
+  lastActivityAt DateTime @default(now())
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  timelineEvents TimelineEvent[]
+  reviewItems    ReviewItem[]
+
+  @@index([userId, status])
+  @@index([userId, lastActivityAt])
+  @@index([userId, companyNormalized])
+  @@index([userId, companyCompact])
+}
+
+// ---------------------------------------------------------------------------
+// Timeline
+// ---------------------------------------------------------------------------
+
+enum TimelineEventType {
+  CREATED
+  STATUS_CHANGE
+  NOTE
+  EMAIL_MATCHED
+}
+
+model TimelineEvent {
+  id            String            @id @default(cuid())
+  applicationId String
+  type          TimelineEventType
+
+  fromStatus  ApplicationStatus?
+  toStatus    ApplicationStatus?
+  description String
+  source      StatusSource
+
+  gmailMessageId String?
+  // The single most valuable signal the matcher has, and absent from the
+  // original spec. An interview invite is nearly always a reply within the
+  // confirmation's thread, so a thread hit identifies the application outright
+  // with one indexed lookup and no fuzzy scoring.
+  gmailThreadId String?
+
+  occurredAt DateTime @default(now())
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([applicationId, occurredAt])
+  @@index([gmailThreadId])
+}
+
+// ---------------------------------------------------------------------------
+// Review queue
+// ---------------------------------------------------------------------------
+
+enum EmailCategory {
+  CONFIRMATION
+  INTERVIEW_INVITE
+  REJECTION
+  OFFER
+  RECRUITER_OUTREACH
+  IGNORE
+  UNKNOWN
+}
+
+enum ReviewItemState {
+  PENDING
+  CONFIRMED
+  DISMISSED
+}
+
+model ReviewItem {
+  id     String @id @default(cuid())
+  userId String
+
+  gmailMessageId String
+  gmailThreadId  String
+
+  // Enough to recognise the email, and no more. Sender, subject and Gmail's own
+  // ~150-char snippet make an actionable card; message bodies are never stored.
+  fromAddress String
+  fromName    String?
+  subject     String
+  snippet     String
+  receivedAt  DateTime
+
+  extracted  Json
+  category   EmailCategory
+  confidence Float
+
+  suggestedApplicationId String?
+  proposedStatus         ApplicationStatus?
+  matchReason            String?
+
+  state      ReviewItemState @default(PENDING)
+  resolvedAt DateTime?
+  createdAt  DateTime        @default(now())
+
+  user                 User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  suggestedApplication Application? @relation(fields: [suggestedApplicationId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, gmailMessageId])
+  @@index([userId, state, receivedAt])
+}
+
+// ---------------------------------------------------------------------------
+// Idempotency ledger
+// ---------------------------------------------------------------------------
+
+enum ProcessedOutcome {
+  IGNORED_PREFILTER
+  IGNORED_STAGE_A
+  MATCHED
+  AUTO_CREATED
+  REVIEW
+  NO_ACTION
+  ERROR
+}
+
+// Not in the original spec, and load-bearing. Gmail's history feed overlaps
+// between polls, Vercel retries failed crons, and a deploy mid-sync re-runs a
+// batch. Without this ledger one rejection email gets classified three times,
+// costs three LLM calls and writes three timeline events. With it the whole
+// pipeline is safe to re-run, which is also what makes sync replayable while
+// debugging without corrupting data.
+model ProcessedMessage {
+  id             String           @id @default(cuid())
+  userId         String
+  gmailMessageId String
+  outcome        ProcessedOutcome
+  detail         String?
+  // Bounded retry. Transient failures are re-enumerated deliberately (they sit
+  // behind the Gmail cursor and would otherwise never be seen again), so
+  // something has to stop a permanently-failing message retrying every 20
+  // minutes forever.
+  attempts       Int              @default(1)
+  processedAt    DateTime         @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, gmailMessageId])
+  @@index([userId, processedAt])
+  @@index([userId, outcome, attempts])
+}
