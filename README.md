@@ -284,9 +284,9 @@ On Anthropic (Claude Haiku 4.5) a fully-classified email costs roughly $0.002 �
 about **$1.20/month** at twenty job emails a day. On Hugging Face the free tier
 covers a personal job search outright.
 
-Either way the two-stage design still earns its place: the prefilter drops ~95% of
-mail before any request is made, so the paid tier only ever sees plausible
-candidates.
+Either way the two-stage design still earns its place: the prefilter drops mail
+before any request is made — half of an actively job-hunting inbox, and far more of
+an ordinary one — so the paid tier only ever sees plausible candidates.
 
 ---
 

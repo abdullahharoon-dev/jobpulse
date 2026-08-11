@@ -3,8 +3,12 @@ import { isAtsDomain, isIntermediaryDomain, parseSender } from '@/lib/gmail/send
 /**
  * The free tier of the classification funnel.
  *
- * Runs on headers and Gmail's snippet only — no API call, no tokens, no cost. It
- * drops roughly 95% of ordinary mail before anything expensive happens.
+ * Runs on headers and Gmail's snippet only — no API call, no tokens, no cost.
+ *
+ * How much it drops depends entirely on the inbox. Measured on an actively
+ * job-hunting mailbox it removed 50% of a 30-day window — lower than it sounds,
+ * because half that mail genuinely *was* job mail. An ordinary inbox loses far
+ * more. Quote the measurement, not a round number.
  *
  * Tuned deliberately for RECALL over precision. A false positive costs a
  * fraction of a cent at Stage A; a false negative means a rejection email is
