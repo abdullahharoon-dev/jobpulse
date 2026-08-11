@@ -40,8 +40,8 @@ export default async function SignInPage() {
                reports only "Missing required parameter: client_id" and names no
                variable to set. */
             <div className="space-y-4 text-sm">
-              <div className="rounded-md border border-amber-500/40 bg-amber-500/5 px-4 py-3">
-                <p className="font-medium text-amber-700 dark:text-amber-400">
+              <div className="rounded-lg border border-transparent bg-status-interviewing px-4 py-3">
+                <p className="font-semibold text-status-interviewing-fg">
                   Google sign-in isn&apos;t configured yet
                 </p>
                 <p className="mt-1 text-muted-foreground">

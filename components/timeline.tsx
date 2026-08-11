@@ -10,11 +10,16 @@ const TYPE_LABELS = {
   EMAIL_MATCHED: 'Email matched',
 } as const
 
+/**
+ * Dots read as a legend, so they use brand tokens rather than the stock palette:
+ * indigo for a status change (the consequential entry), amber for an email the
+ * pipeline matched, grey for the bookkeeping ones.
+ */
 const DOT_STYLES = {
-  CREATED: 'bg-slate-400',
-  STATUS_CHANGE: 'bg-blue-500',
-  NOTE: 'bg-zinc-400',
-  EMAIL_MATCHED: 'bg-violet-500',
+  CREATED: 'bg-status-ghosted-fg',
+  STATUS_CHANGE: 'bg-primary',
+  NOTE: 'bg-status-ghosted-fg',
+  EMAIL_MATCHED: 'bg-jp-accent',
 } as const
 
 function formatTimestamp(date: Date): string {

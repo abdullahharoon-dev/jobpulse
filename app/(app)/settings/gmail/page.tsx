@@ -43,7 +43,7 @@ export default async function GmailSettingsPage({ searchParams }: PageProps<'/se
         </div>
       )}
       {connected && (
-        <div className="mt-6 rounded-md border border-emerald-500/40 bg-emerald-500/5 px-4 py-3 text-sm text-emerald-700 dark:text-emerald-400">
+        <div className="mt-6 rounded-lg border border-transparent bg-status-offer px-4 py-3 text-sm font-medium text-status-offer-fg">
           Connected {connected}. The first sync will scan your last 30 days and put everything it
           finds in the review queue — nothing is created automatically.
         </div>
