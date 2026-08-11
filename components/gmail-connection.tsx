@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation'
 import { useTransition } from 'react'
 import { toast } from 'sonner'
 
-import { disconnectGmail } from '@/app/settings/gmail/actions'
+import { disconnectGmail } from '@/app/(app)/settings/gmail/actions'
 import { Button } from '@/components/ui/button'
 
 export function DisconnectGmail({ email }: { email: string }) {

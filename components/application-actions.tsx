@@ -9,7 +9,7 @@ import {
   deleteApplication,
   setStatus,
   type ActionResult,
-} from '@/app/applications/actions'
+} from '@/app/(app)/applications/actions'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 

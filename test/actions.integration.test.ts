@@ -54,7 +54,7 @@ const {
   deleteApplication,
   setStatus,
   updateApplication,
-} = await import('@/app/applications/actions')
+} = await import('@/app/(app)/applications/actions')
 const { db } = await import('@/lib/db')
 
 const SEED_EMAIL = 'seed@jobpulse.local'

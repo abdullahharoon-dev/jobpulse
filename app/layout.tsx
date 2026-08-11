@@ -1,76 +1,55 @@
 import type { Metadata } from 'next'
-import { Geist, Geist_Mono } from 'next/font/google'
-import Link from 'next/link'
+import { Inter, JetBrains_Mono, Space_Grotesk } from 'next/font/google'
 
 import { Toaster } from '@/components/ui/sonner'
-import { db } from '@/lib/db'
-import { currentUserId, isDevBypassActive } from '@/lib/session'
+import { isDevBypassActive } from '@/lib/session'
 
 import './globals.css'
 
-const geistSans = Geist({ variable: '--font-geist-sans', subsets: ['latin'] })
-const geistMono = Geist_Mono({ variable: '--font-geist-mono', subsets: ['latin'] })
+/**
+ * Three faces, each with a job: Space Grotesk for display headings, Inter for
+ * everything read as prose or UI, JetBrains Mono for the small technical labels
+ * (scopes, pipeline stages, row sources) where a fixed width reads as precision.
+ */
+const inter = Inter({ variable: '--font-inter', subsets: ['latin'] })
+const spaceGrotesk = Space_Grotesk({
+  variable: '--font-space-grotesk',
+  subsets: ['latin'],
+  weight: ['500', '600', '700'],
+})
+const jetbrainsMono = JetBrains_Mono({
+  variable: '--font-jetbrains-mono',
+  subsets: ['latin'],
+  weight: ['400', '500'],
+})
 
 export const metadata: Metadata = {
-  title: 'JobPulse',
-  description: 'Job application tracker with Gmail auto-sync',
+  title: 'JobPulse — your inbox already knows where you applied',
+  description:
+    'A job application tracker that updates itself from Gmail. Read-only access, two-stage classification, and a review queue for anything it is not sure about.',
 }
 
-async function pendingReviewCount(userId: string | null): Promise<number> {
-  if (!userId) return 0
-  return db.reviewItem.count({ where: { userId, state: 'PENDING' } })
-}
-
-export default async function RootLayout({ children }: LayoutProps<'/'>) {
-  const userId = await currentUserId()
-  const pending = await pendingReviewCount(userId)
-
+/**
+ * Deliberately bare: html, body, the dev banner and toasts.
+ *
+ * The application chrome — header, nav, centred container — lives in
+ * app/(app)/layout.tsx instead, because the marketing page at / needs
+ * full-bleed sections (a sticky nav of its own, edge-to-edge colour bands) that
+ * a max-width wrapper here would forbid.
+ */
+export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${inter.variable} ${spaceGrotesk.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col bg-background text-foreground">
         {isDevBypassActive() && (
-          <div className="bg-amber-500 px-4 py-1.5 text-center text-xs font-medium text-amber-950">
+          <div className="bg-jp-accent px-4 py-1.5 text-center text-xs font-medium text-jp-accent-ink">
             Dev auth bypass active — signed in as the seed user. Impossible in production.
           </div>
         )}
-
-        <header className="border-b">
-          <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-6 px-6 py-4">
-            <Link href="/" className="text-lg font-semibold tracking-tight">
-              JobPulse
-            </Link>
-
-            {userId && (
-              <nav className="flex items-center gap-5 text-sm">
-                <Link href="/applications" className="text-muted-foreground hover:text-foreground">
-                  Applications
-                </Link>
-                <Link
-                  href="/review"
-                  className="flex items-center gap-1.5 text-muted-foreground hover:text-foreground"
-                >
-                  Review
-                  {pending > 0 && (
-                    <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-500 px-1.5 text-xs font-semibold text-amber-950">
-                      {pending}
-                    </span>
-                  )}
-                </Link>
-                <Link
-                  href="/settings/gmail"
-                  className="text-muted-foreground hover:text-foreground"
-                >
-                  Gmail
-                </Link>
-              </nav>
-            )}
-          </div>
-        </header>
-
-        <main className="mx-auto w-full max-w-5xl flex-1 px-6 py-8">{children}</main>
+        {children}
         <Toaster />
       </body>
     </html>

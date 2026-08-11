@@ -1,4 +1,4 @@
-import { createFormAction } from '@/app/applications/actions'
+import { createFormAction } from '@/app/(app)/applications/actions'
 import { ApplicationForm } from '@/components/application-form'
 import { requireUserId } from '@/lib/session'
 

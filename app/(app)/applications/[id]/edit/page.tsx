@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 
-import { updateFormAction } from '@/app/applications/actions'
+import { updateFormAction } from '@/app/(app)/applications/actions'
 import { ApplicationForm } from '@/components/application-form'
 import { getApplication } from '@/lib/applications'
 import { requireUserId } from '@/lib/session'

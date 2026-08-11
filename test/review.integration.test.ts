@@ -28,7 +28,7 @@ vi.mock('@/lib/session', () => ({
 }))
 
 const { confirmReviewItem, createFromReviewItem, dismissReviewItem, dismissAllPending } =
-  await import('@/app/review/actions')
+  await import('@/app/(app)/review/actions')
 const { db } = await import('@/lib/db')
 const { normalizeCompany, normalizeCompanyCompact, normalizeTitle } = await import(
   '@/lib/normalize'

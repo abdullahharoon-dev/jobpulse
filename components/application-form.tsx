@@ -2,7 +2,7 @@
 
 import { useActionState } from 'react'
 
-import type { ActionResult } from '@/app/applications/actions'
+import type { ActionResult } from '@/app/(app)/applications/actions'
 import { Button } from '@/components/ui/button'
 import { ButtonLink } from '@/components/ui/button-link'
 import { Input } from '@/components/ui/input'

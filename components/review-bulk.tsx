@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation'
 import { useTransition } from 'react'
 import { toast } from 'sonner'
 
-import { dismissAllPending } from '@/app/review/actions'
+import { dismissAllPending } from '@/app/(app)/review/actions'
 import { Button } from '@/components/ui/button'
 
 export function DismissAll({ count }: { count: number }) {

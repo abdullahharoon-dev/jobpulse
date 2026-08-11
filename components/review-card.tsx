@@ -8,7 +8,7 @@ import {
   confirmReviewItem,
   createFromReviewItem,
   dismissReviewItem,
-} from '@/app/review/actions'
+} from '@/app/(app)/review/actions'
 import { StatusBadge } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
