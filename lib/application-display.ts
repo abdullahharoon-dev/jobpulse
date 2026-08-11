@@ -88,6 +88,37 @@ export function withDisplayStatus<T extends GhostableApplication>(
   return { ...row, display: displayStatus(row) }
 }
 
+/**
+ * Two-letter avatar for a company, so the list has an anchor for the eye to land
+ * on while scanning. Takes the initials of the first two words, or the first two
+ * letters of a single-word name.
+ */
+export function companyInitials(company: string): string {
+  const words = company
+    .split(/[\s\-–—/&,.]+/)
+    .map((word) => word.replace(/[^A-Za-z0-9]/g, ''))
+    .filter(Boolean)
+
+  if (words.length === 0) return '??'
+  if (words.length === 1) return words[0]!.slice(0, 2).toUpperCase()
+  return (words[0]![0]! + words[1]![0]!).toUpperCase()
+}
+
+/**
+ * Which side is responsible for the status shown.
+ *
+ * GHOSTED is neither manual nor from an email — nothing set it, it is derived
+ * from silence — so it gets its own label rather than being misreported as
+ * whatever last touched the row.
+ */
+export function statusOrigin(row: {
+  display: DisplayStatus
+  statusSource: 'MANUAL' | 'EMAIL'
+}): 'manual' | 'email' | 'calculated' {
+  if (row.display === 'GHOSTED') return 'calculated'
+  return row.statusSource === 'MANUAL' ? 'manual' : 'email'
+}
+
 export function formatSalary(
   min: number | null,
   max: number | null,

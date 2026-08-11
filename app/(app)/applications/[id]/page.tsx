@@ -11,12 +11,13 @@ import { Timeline } from '@/components/timeline'
 import { ButtonLink } from '@/components/ui/button-link'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Separator } from '@/components/ui/separator'
-import { formatSalary, relativeDays } from '@/lib/application-display'
+import { LOCATION_LABELS, formatSalary, relativeDays } from '@/lib/application-display'
 import { getApplication } from '@/lib/applications'
 import { displayStatus, GHOSTED_AFTER_DAYS, isGhosted } from '@/lib/ghosted'
 import { requireUserId } from '@/lib/session'
 
-const LOCATION_LABELS = { REMOTE: 'Remote', HYBRID: 'Hybrid', ONSITE: 'On-site' } as const
+// LOCATION_LABELS comes from lib/application-display.ts — it was duplicated here,
+// which is exactly how two copies of a label drift apart.
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
